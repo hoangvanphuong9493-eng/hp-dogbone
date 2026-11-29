@@ -47,6 +47,19 @@
 - Đã kiểm tra: không có HP LINK → chạy bình thường; HP LINK lỗi → chỉ ghi log; thao tác lỗi → không gọi HP LINK.
 - Lưu ý: HP LINK chạy sau `commit_operation` nên Ctrl+Z có thể cần bấm 2 lần (tùy HP LINK).
 
+## v2.12.5 — sửa: đổi kích thước / đổi liên kết thì mất mộng, Cập nhật không tạo lại
+- Nguyên nhân: đổi kích thước hoặc liên kết thì OneClick vẽ lại tủ thành tấm mới (mã mới), mộng mất theo.
+  - Cập nhật chỉ tìm thông số đã lưu trên chính các tấm → tấm mới không có → báo "Chưa có liên kết nào" và dừng.
+  - Tấm còn dữ liệu mộng cũ nhưng hình đã đổi → hỏi "đặt về HÌNH GỐC": bấm Có thì tấm bị dựng lại từ bản sao lưu
+    với **kích thước cũ** (mất kích thước mới); bấm Không thì bị hủy, không có mộng.
+- Sửa:
+  - Model nhớ thông số lần tạo gần nhất (`NgamMong.params` trên model). Cập nhật dùng thông số này khi các tấm
+    không còn thông số; model chưa có thông số (file cũ) thì mở hộp thoại Tạo liên kết thay vì báo lỗi.
+  - `rebuilt_externally?`: khung bao tấm khác khung bao lúc vừa tạo mộng xong → tấm đã bị vẽ lại / đổi kích thước.
+    Khi đó giữ nguyên hình hiện tại, bỏ bản sao lưu cũ, không hỏi, rồi tạo mộng mới theo kích thước mới.
+  - Sửa tay bên trong tấm mà khung bao không đổi: vẫn hỏi như trước.
+- Thêm `tests/` (API SketchUp giả lập) — 17 kiểm thử; bản 2.12.4 sai 7 trong số đó.
+
 ## Kiểm tra tương thích SketchUp 2026
 - SketchUp 2026 dùng Ruby 3.2; SketchUp đã thông báo bản sắp tới lên Ruby 3.4 (plugin Ruby thuần không cần build lại).
 - Chạy toàn bộ plugin (API giả lập) trên Ruby 3.2.6 và 3.3.6, chế độ nghiêm ngặt: 0 lỗi, 0 cảnh báo.

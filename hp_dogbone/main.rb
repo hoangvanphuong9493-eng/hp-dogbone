@@ -4,7 +4,7 @@ require 'json'
 require 'cgi'
 
 module HpDogbone
-  BUILD = '2.12.4'.freeze
+  BUILD = '2.12.5'.freeze
   DICT = 'NgamMong'.freeze
   PREF = 'NgamMong'.freeze
   ICON_DIR = File.join(File.dirname(__FILE__), 'icons').freeze
@@ -853,10 +853,22 @@ module HpDogbone
   end
 
   # Tấm đã bị sửa hình học bên trong sau khi tạo liên kết?
+  # Tấm bị plugin khác (OneClick...) dựng lại hoặc đổi kích thước sau khi tạo mộng: khung bao hiện tại
+  # khác khung bao lúc vừa tạo mộng xong -> mộng cũ đã mất, bản sao lưu đã cũ (khôi phục sẽ trả về kích thước cũ).
+  def self.rebuilt_externally?(defn)
+    dict = defn.attribute_dictionary(DICT)
+    return false unless dict && dict['stats_after']
+    bb_after = JSON.parse(dict['stats_after'])['bb']
+    return false unless bb_after
+    bb_now = def_stats(defn)['bb']
+    bb_after.each_index.any? { |i| (bb_after[i] - bb_now[i]).abs > 0.002 }
+  end
+
   def self.modified_defs(defs)
     defs.select do |d|
       dict = d.attribute_dictionary(DICT)
       next false unless dict && dict['stats_after']
+      next false if rebuilt_externally?(d)
       !same_stats?(JSON.parse(dict['stats_after']), def_stats(d))
     end
   end
@@ -881,6 +893,13 @@ module HpDogbone
     gs = ents.grep(Sketchup::Group).select { |g| g.valid? && g.get_attribute(DICT, 'feature') }
     n = gs.size
     gs.each { |g| g.erase! if g.valid? }
+    if d && d['bk'] && rebuilt_externally?(defn)
+      log("'#{defn.name}' đã bị dựng lại / đổi kích thước sau khi tạo mộng (OneClick...): giữ hình hiện tại, bỏ bản sao lưu cũ.")
+      bk = model.definitions[d['bk']]
+      drop_backup(model, bk) if bk
+      defn.delete_attribute(DICT)
+      return n
+    end
     if d && d['bk']
       bk = model.definitions[d['bk']]
       st0 = d['stats'] ? JSON.parse(d['stats']) : nil
@@ -1129,6 +1148,7 @@ module HpDogbone
       end
     end
     show_console unless failed.empty?
+    model.set_attribute(DICT, 'params', JSON.generate(prm))
     [nt, nm, panels.size, failed]
   end
 
@@ -1392,9 +1412,15 @@ document.addEventListener('keydown',function(e){if(e.key=='Enter'&&e.target.tagN
       src = pname(x[:inst])
       break
     end
+    # Tấm do OneClick vẽ lại (đổi kích thước / liên kết) không còn thông số -> dùng thông số lần tạo gần nhất của model
+    if prm.nil? && (saved = model.get_attribute(DICT, 'params'))
+      prm = JSON.parse(saved)
+      src = 'lần tạo gần nhất trong model'
+    end
     log("Cập nhật: tìm thấy #{leaves.size} tấm trong vùng chọn; thông số lấy từ #{src ? "'#{src}'" : 'không có'}")
     unless prm
-      UI.messagebox('Chưa có liên kết nào được tạo trong vùng chọn (không tìm thấy thông số đã lưu). Hãy dùng "Tạo liên kết" trước.')
+      UI.messagebox('Model chưa có thông số liên kết đã lưu (file tạo bằng bản cũ). Mở hộp thoại "Tạo liên kết" để chọn thông số.')
+      run_generate
       return
     end
     r = operation('Cập nhật liên kết mộng ngàm', items) { |m| generate(m, items, prm) }

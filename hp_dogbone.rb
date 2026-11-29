@@ -4,7 +4,7 @@ require 'extensions.rb'
 
 module HpDogbone
   remove_const(:VERSION) if const_defined?(:VERSION, false)
-  VERSION = '2.12.4'.freeze
+  VERSION = '2.12.5'.freeze
 
   unless file_loaded?(__FILE__)
     ex = SketchupExtension.new('HP Dogbone', 'hp_dogbone/main')

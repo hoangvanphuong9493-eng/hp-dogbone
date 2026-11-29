@@ -13,7 +13,8 @@ có tag riêng cho từng layer để xuất CNC (ABF). Tự tìm các tấm tro
 - **Phạm vi = Chỉ hộp ngăn kéo**: chọn cả tủ nhưng chỉ đánh mộng tấm trước/sau/thành ngăn kéo
   (nhận theo `fuji_dict.sheet_type` = FRONT/BACK/ENDL/ENDR/BOTTOM_DRAWER, hoặc tên group chứa "ngăn kéo"/"hộc kéo"/"drawer").
 - **Kiểu mộng Dogbone**: khoét bán nguyệt ở 2 chân mộng (Ø dao, khử dao, số đoạn cung — nên 12).
-- **Cập nhật**: tạo lại theo thông số đã lưu sau khi đổi kích thước tấm.
+- **Cập nhật**: tạo lại mộng theo thông số đã lưu sau khi đổi kích thước tấm hoặc sau khi OneClick vẽ lại tủ
+  (tấm không còn thông số thì dùng thông số lần tạo gần nhất của model).
 - **Khôi phục**: bỏ toàn bộ mộng/ngàm/layer, trả tấm về biên dạng gốc.
 - **Console**: xem nhật ký (log chỉ in ra Ruby Console khi bấm nút này hoặc khi có lỗi).
 
@@ -29,6 +30,12 @@ hp_dogbone/icons/        icon toolbar (SVG)
 dist/                    file .rbz để cài
 docs/LICH_SU.md          lịch sử phân tích và sửa lỗi
 tools/build_rbz.sh       đóng gói lại .rbz từ mã nguồn
+tests/                   kiểm thử chạy ngoài SketchUp (API giả lập)
+```
+
+## Kiểm thử
+```
+ruby -I tests tests/run_tests.rb
 ```
 
 ## Đóng gói
