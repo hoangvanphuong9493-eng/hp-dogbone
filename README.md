@@ -31,6 +31,7 @@ dist/                    file .rbz để cài
 docs/LICH_SU.md          lịch sử phân tích và sửa lỗi
 tools/build_rbz.sh       đóng gói lại .rbz từ mã nguồn
 tests/                   kiểm thử chạy ngoài SketchUp (API giả lập)
+CLAUDE.md                quy tắc sửa mã: không đụng phần đang ổn định
 ```
 
 ## Kiểm thử
