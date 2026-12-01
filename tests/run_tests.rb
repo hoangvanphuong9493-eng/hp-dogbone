@@ -84,6 +84,46 @@ d = tenoned(m, 'D')
 d.entities << Sketchup::Face.new(1.0) # sửa tay bên trong, khung bao không đổi
 check('sửa tay bên trong (khung bao giữ nguyên): vẫn hỏi như trước', H.modified_defs([d]) == [d])
 
+# ------------------- dữ liệu thật của SketchUp: khung bao Length bị JSON ghi thành chữ
+# (bản <= 2.12.5) - v2.12.5 lỗi "undefined method '-' for String" ở rebuilt_externally?
+as_text = lambda do |defn, key|
+  st = JSON.parse(defn.get_attribute(H::DICT, key))
+  st['bb'] = st['bb'].map { |v| "#{v.to_mm.round}mm" }
+  defn.set_attribute(H::DICT, key, JSON.generate(st))
+end
+m = Sketchup::Model.new
+e = tenoned(m, 'E'); as_text.call(e, 'stats'); as_text.call(e, 'stats_after')
+ok = begin; !H.rebuilt_externally?(e) && H.modified_defs([e]).empty?; rescue StandardError => ex; puts "    #{ex.class}: #{ex.message}"; false; end
+check('khung bao lưu dạng chữ "608mm", tấm không đổi: không lỗi, không coi là vẽ lại', ok)
+H.restore_definition(m, e)
+check('khung bao dạng chữ: Khôi phục được về 600 mm', bbx.call(e) == 600.0 && m.definitions['NM_BK_E'].nil?)
+f = tenoned(m, 'F'); as_text.call(f, 'stats_after'); box!(f, 700, 18, 400)
+check('khung bao dạng chữ + OneClick kéo lên 700 mm: nhận ra, giữ 700 mm', H.rebuilt_externally?(f) && (H.restore_definition(m, f); bbx.call(f) == 700.0))
+g = tenoned(m, 'G')
+st = JSON.parse(g.get_attribute(H::DICT, 'stats_after')); st['bb'] = %w[? ? ? ? ? ?]
+g.set_attribute(H::DICT, 'stats_after', JSON.generate(st))
+check('khung bao không đọc được, tấm không đổi: không coi là vẽ lại', !H.rebuilt_externally?(g))
+box!(g, 650, 18, 400)
+check('khung bao không đọc được, tấm đã đổi: coi là vẽ lại (giữ hình hiện tại)', H.rebuilt_externally?(g))
+check('thông số lưu mới: khung bao là số (Float), không phải chữ', H.def_stats(box!(Sketchup::ComponentDefinition.new('n'), 1, 1, 1))['bb'].all? { |v| v.instance_of?(Float) })
+check('String#to_l giả lập: "1\' 11 15/16\"" = 23.9375 inch', ("1' 11 15/16\"".to_l - 23.9375).abs < 1e-9)
+
+# ------------------- gọi HP LINK sau khi tạo / cập nhật / khôi phục
+module HPLink3
+  class << self
+    attr_accessor :calls
+    def update(model, quiet = false, *_); (@calls ||= []) << [:update, quiet]; end
+    def after_external_edit(model, items); (@calls ||= []) << [:after_external_edit, items]; end
+  end
+end
+HPLink3.calls = []
+H.notify_hp_link(Sketchup::Model.new, [:cab])
+check('HP LINK: chạy Cập nhật đầy đủ chế độ im lặng (tìm lại tủ OneClick vẽ lại theo sheet_id)', HPLink3.calls == [[:update, true]])
+HPLink3.singleton_class.send(:remove_method, :update)
+HPLink3.calls = []
+H.notify_hp_link(Sketchup::Model.new, [:cab])
+check('HP LINK bản cũ không có update: dùng after_external_edit', HPLink3.calls == [[:after_external_edit, [:cab]]])
+
 # ---------------------------------------------------------------- Cập nhật
 def group_with_box(name)
   g = Sketchup::Group.new(box!(Sketchup::ComponentDefinition.new(name), 450, 17, 150), name)

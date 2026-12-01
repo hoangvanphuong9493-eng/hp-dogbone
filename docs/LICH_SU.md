@@ -60,6 +60,20 @@
   - Sửa tay bên trong tấm mà khung bao không đổi: vẫn hỏi như trước.
 - Thêm `tests/` (API SketchUp giả lập) — 17 kiểm thử; bản 2.12.4 sai 7 trong số đó.
 
+## v2.12.6 — sửa lỗi Khôi phục / Tạo bị dừng, thành ngăn kéo vẫn dán cạnh dưới
+- Lỗi `undefined method '-' for "0mm":String` (main.rb:864, `rebuilt_externally?`): toạ độ SketchUp là `Length`,
+  `JSON.generate` ghi Length thành chữ ("608mm") nên khung bao đã lưu là chữ, không phải số. Lỗi xảy ra ngay đầu
+  Tạo / Cập nhật / Khôi phục nên cả thao tác bị hủy.
+  - `def_stats` lưu khung bao, diện tích bằng số (`to_f`).
+  - Thông số đã lưu dạng chữ (file làm bằng bản cũ) đọc lại bằng `String#to_l`, sai số 1 mm (chữ đã làm tròn);
+    không đọc được thì so số mặt / diện tích. Lỗi đọc không còn làm dừng thao tác.
+- Thành ngăn kéo vẫn dán cạnh dưới sau khi tạo lại mộng: HP Dogbone gọi `HPLink3.after_external_edit(items)`,
+  hàm này lọc liên kết theo mã của tủ đang chọn. OneClick vẽ lại tủ thì tủ có mã mới, liên kết HP LINK còn mã cũ →
+  không khớp, HP LINK không tính lại, cạnh dưới vẫn dán. Nay gọi `HPLink3.update(model, true)` (Cập nhật đầy đủ,
+  im lặng): tìm lại tủ OneClick vẽ lại theo sheet_id, bỏ qua tủ không đổi; bỏ cạnh dưới của thành ngăn kéo có
+  `Ngam_layer`. HP LINK bản cũ không có `update` thì vẫn dùng `after_external_edit`.
+- Kiểm thử: 26 (thêm dữ liệu khung bao dạng chữ như SketchUp thật lưu, và cách gọi HP LINK).
+
 ## Kiểm tra tương thích SketchUp 2026
 - SketchUp 2026 dùng Ruby 3.2; SketchUp đã thông báo bản sắp tới lên Ruby 3.4 (plugin Ruby thuần không cần build lại).
 - Chạy toàn bộ plugin (API giả lập) trên Ruby 3.2.6 và 3.3.6, chế độ nghiêm ngặt: 0 lỗi, 0 cảnh báo.

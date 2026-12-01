@@ -4,7 +4,7 @@ require 'json'
 require 'cgi'
 
 module HpDogbone
-  BUILD = '2.12.5'.freeze
+  BUILD = '2.12.6'.freeze
   DICT = 'NgamMong'.freeze
   PREF = 'NgamMong'.freeze
   ICON_DIR = File.join(File.dirname(__FILE__), 'icons').freeze
@@ -548,7 +548,19 @@ module HpDogbone
          else
            [pts.map(&:x).min, pts.map(&:y).min, pts.map(&:z).min, pts.map(&:x).max, pts.map(&:y).max, pts.map(&:z).max]
          end
-    { 'f' => faces.size, 'e' => edges.size, 'a' => faces.sum(&:area), 'bb' => bb }
+    # .to_f: toạ độ SketchUp là Length, JSON ghi Length thành chữ ("608mm") chứ không phải số
+    { 'f' => faces.size, 'e' => edges.size, 'a' => faces.sum(&:area).to_f, 'bb' => bb.map(&:to_f) }
+  end
+
+  # Số đọc lại từ thông số đã lưu. Bản <= 2.12.5 lưu khung bao kiểu Length nên JSON giữ dạng chữ:
+  # "608mm", "~ 608mm", "1' 11 15/16\"" ... -> đổi về inch; không đọc được thì nil.
+  def self.num(v)
+    return v.to_f if v.is_a?(Numeric)
+    s = v.to_s.strip.sub(/\A~\s*/, '')
+    return nil if s.empty?
+    s.respond_to?(:to_l) ? s.to_l.to_f : Float(s)
+  rescue StandardError
+    nil
   end
 
   def self.stats_str(st)
@@ -858,10 +870,19 @@ module HpDogbone
   def self.rebuilt_externally?(defn)
     dict = defn.attribute_dictionary(DICT)
     return false unless dict && dict['stats_after']
-    bb_after = JSON.parse(dict['stats_after'])['bb']
-    return false unless bb_after
-    bb_now = def_stats(defn)['bb']
-    bb_after.each_index.any? { |i| (bb_after[i] - bb_now[i]).abs > 0.002 }
+    after = JSON.parse(dict['stats_after'])
+    now = def_stats(defn)
+    raw = after['bb']
+    bb_after = raw.is_a?(Array) && raw.size == 6 ? raw.map { |v| num(v) } : nil
+    # Khung bao cũ không đọc được: hình khác lúc vừa tạo mộng thì coi như bị dựng lại
+    # (giữ hình hiện tại an toàn hơn là trả tấm về bản sao lưu với kích thước cũ).
+    return !same_stats?(after, now) if bb_after.nil? || bb_after.include?(nil)
+    # Lưu dạng chữ bị làm tròn theo độ chính xác hiển thị của model -> nới sai số lên 1 mm
+    tol = raw.any? { |v| v.is_a?(String) } ? 1.0.mm : 0.002
+    bb_after.each_index.any? { |i| (bb_after[i] - now['bb'][i]).abs > tol }
+  rescue StandardError => e
+    log("Không đọc được thông số mộng đã lưu của '#{defn.name}': #{e.message} - coi như tấm đã bị dựng lại.")
+    true
   end
 
   def self.modified_defs(defs)
@@ -1319,11 +1340,19 @@ document.addEventListener('keydown',function(e){if(e.key=='Enter'&&e.target.tagN
 
   # HP LINK (if installed) works the edited boards out again: its edge banding comes back on
   # the faces rebuilt here, and the drawer sides with mortises lose only their bottom band.
+  # Full quiet update, not after_external_edit(items): after OneClick redraws a cabinet its
+  # HP LINK relations still hold the old ids, so a filter on the selected (new) ids misses
+  # them and the drawer sides keep their bottom band. The full update finds redrawn cabinets
+  # by sheet_id and skips cabinets that did not change.
   def self.notify_hp_link(model, items)
-    return unless defined?(::HPLink3) && ::HPLink3.respond_to?(:after_external_edit)
-    ::HPLink3.after_external_edit(model, items)
+    return unless defined?(::HPLink3)
+    if ::HPLink3.respond_to?(:update)
+      ::HPLink3.update(model, true)
+    elsif ::HPLink3.respond_to?(:after_external_edit)
+      ::HPLink3.after_external_edit(model, items)
+    end
   rescue StandardError => e
-    log("Không báo được HP LINK cập nhật: #{e.message}")
+    log("Không báo được HP LINK cập nhật: #{e.message}", true)
   end
 
   def self.operation(name, items = nil)

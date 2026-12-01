@@ -5,6 +5,20 @@ class Numeric
   def to_mm; to_f * 25.4; end
 end
 
+# SketchUp: String#to_l đọc độ dài theo đơn vị ghi trong chữ ("608mm", "60.8cm", "23.9\"", "1' 11 15/16\"")
+class String
+  def to_l
+    t = strip
+    return Regexp.last_match(1).to_f.mm if t =~ /\A(-?[\d.]+)\s*mm\z/
+    return Regexp.last_match(1).to_f.mm * 10 if t =~ /\A(-?[\d.]+)\s*cm\z/
+    return Regexp.last_match(1).to_f.mm * 1000 if t =~ /\A(-?[\d.]+)\s*m\z/
+    if t =~ %r{\A(?:(\d+)'\s*)?(?:(\d+(?:\.\d+)?)\s*)?(?:(\d+)/(\d+))?\s*"?\z} && !t.empty?
+      return Regexp.last_match(1).to_i * 12.0 + Regexp.last_match(2).to_f + (Regexp.last_match(4) ? Regexp.last_match(3).to_f / Regexp.last_match(4).to_f : 0)
+    end
+    raise ArgumentError, "Cannot convert \"#{self}\" to Length"
+  end
+end
+
 module Geom
   class Vector3d
     attr_reader :x, :y, :z
